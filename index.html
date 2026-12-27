@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DailyDrop — Milk, Water Jar, Tiffin &amp; Daily Delivery Tracker</title>
+  <meta name="description" content="Free, no-login calendar tracker for daily milk, 20L water jars, tiffin, newspaper, monthly payments and clean WhatsApp bills." />
+  <meta name="keywords" content="milk tracker app free, daily delivery calendar India, doodh water jar bill maker, tiffin newspaper tracker, DailyDrop, Reb ToolBox" />
+  <meta name="theme-color" content="#1d6fb8" id="metaThemeColor" />
+  <link rel="canonical" href="https://sahilansari-ui.github.io/dailydrop/" />
+  <link rel="manifest" href="./manifest.json?v=1" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2338bdf8'/%3E%3Cstop offset='100%25' stop-color='%23164e87'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='512' height='512' rx='116' fill='url(%23g)'/%3E%3Cpath d='M256 106c0 0-96 108-96 184a96 96 0 0 0 192 0c0-76-96-184-96-184z' fill='%23ffffff' fill-opacity='0.96'/%3E%3Ctext x='256' y='324' text-anchor='middle' fill='%23164e87' font-family='system-ui,sans-serif' font-size='98' font-weight='900'%3EDD%3C/text%3E%3C/svg%3E" />
+
+  <meta property="og:title" content="DailyDrop — Milk, Water &amp; Daily Delivery Calendar" />
+  <meta property="og:description" content="Tap dates to log daily milk, 20L water jars, tiffin or newspaper — track payments &amp; send clean WhatsApp bills free." />
+  <meta property="og:url" content="https://sahilansari-ui.github.io/dailydrop/" />
+  <meta property="og:type" content="website" />
+
+  <link rel="stylesheet" href="./style.css?v=1" />
+</head>
+<body>
+
+  <!-- ANIMATED DROPLET LAUNCH SPLASH -->
+  <div id="appSplash" class="dd-splash" aria-hidden="true">
+    <div class="dd-splash-drop">
+      <svg viewBox="0 0 64 64" fill="none">
+        <path d="M32 6C32 6 12 27.5 12 41a20 20 0 0 0 40 0C52 27.5 32 6 32 6z" fill="#ffffff" />
+        <text x="32" y="45" text-anchor="middle" fill="#164e87" font-family="system-ui,sans-serif" font-size="16" font-weight="900">DD</text>
+      </svg>
+    </div>
+    <div class="dd-splash-title">DailyDrop</div>
+    <div class="dd-splash-sub">Milk, Water &amp; Daily Deliveries</div>
+    <div class="dd-splash-bar"><span></span></div>
+  </div>
+
+  <!-- UNIFORM SVG ICON SPRITE -->
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+    <!-- Category / Item Icons -->
+    <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></symbol>
+    <symbol id="i-water" viewBox="0 0 24 24"><path d="M9 3h6"/><path d="M10 3v3l-3 3v10a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V9l-3-3V3"/><path d="M7 13h10"/></symbol>
+    <symbol id="i-tiffin" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M4 13h16"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></symbol>
+    <symbol id="i-news" viewBox="0 0 24 24"><path d="M4 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4z"/><path d="M20 8h2v10a2 2 0 0 1-2 2"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="12" y2="16"/></symbol>
+    <symbol id="i-bag" viewBox="0 0 24 24"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></symbol>
+
+    <!-- UI Icons -->
+    <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></symbol>
+    <symbol id="i-bill" viewBox="0 0 24 24"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1z"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="12" y2="16"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/><circle cx="5" cy="12" r="1.5"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></symbol>
+    <symbol id="i-msg" viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+    <symbol id="i-print" viewBox="0 0 24 24"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></symbol>
+    <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></symbol>
+    <symbol id="i-check-circle" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></symbol>
+  </svg>
+
+  <!-- ==================== TOP BAR ==================== -->
+  <header class="dd-topbar">
+    <div class="dd-topbar-inner">
+      <div class="dd-brand" id="topBrandBtn" role="button" tabindex="0" aria-label="Go to Calendar">
+        <div class="dd-logo">
+          <svg class="ico" viewBox="0 0 24 24" style="fill:rgba(255,255,255,0.22);"><use href="#i-drop"/></svg>
+        </div>
+        <div class="dd-brand-text">
+          <strong>DailyDrop</strong>
+          <span data-i18n="brandSub">Milk, Water &amp; Deliveries</span>
+        </div>
+      </div>
+
+      <div class="dd-topbar-actions">
+        <select id="langSelect" class="inp inp-top" aria-label="Select Language">
+          <option value="en">EN</option>
+          <option value="hi">हिंदी</option>
+          <option value="hinglish">Hinglish</option>
+        </select>
+
+        <button id="installAppBtn" type="button" class="btn btn-soft btn-sm" style="display:none;" aria-label="Install app">
+          <svg class="ico sm" viewBox="0 0 24 24"><use href="#i-download"/></svg>
+          <span data-i18n="installApp">App</span>
+        </button>
+
+        <button id="themeToggleBtn" type="button" class="btn btn-icon" title="Switch Light / Dark Mode" aria-label="Switch Light or Dark Mode">
+          <svg class="ico" viewBox="0 0 24 24"><use href="#i-moon"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== FLOATING PILL NAVIGATION ==================== -->
+  <nav class="dd-nav" aria-label="Main navigation">
+    <button type="button" class="dd-nav-btn active" data-view="calendar">
+      <svg class="ico sm" viewBox="0 0 24 24"><use href="#i-cal"/></svg>
+      <span data-i18n="navCal">Calendar</span>
+    </button>
+    <button type="button" class="dd-nav-btn" data-view="bills">
+      <svg class="ico sm" viewBox="0 0 24 24"><use href="#i-bill"/></svg>
+      <span data-i18n="navBills">Bills</span>
+    </button>
+    <button type="button" class="dd-nav-btn" data-view="items">
+      <svg class="ico sm" viewBox="0 0 24 24"><use href="#i-layers"/></svg>
+      <span data-i18n="navItems">Items</span>
+    </button>
+    <button type="button" class="dd-nav-btn" data-view="more">
+      <svg class="ico sm" viewBox="0 0 24 24"><use href="#i-more"/></svg>
+      <span data-i18n="navMore">More</span>
+    </button>
+  </nav>
+
+  <!-- ==================== MAIN CONTENT ==================== -->
+  <main class="dd-main">
+
+    <!-- ============================================================
+         VIEW 1: 7-COLUMN MONTH CALENDAR (DEFAULT)
+         ============================================================ -->
+    <section id="view-calendar" class="dd-view active">
+
+      <!-- Horizontal Delivery Item Pills -->
+      <div id="itemStrip" class="item-strip" role="tablist" aria-label="Choose delivery item"></div>
+
+      <!-- Morning Dairy Hero Summary Card -->
+      <div class="dairy-hero">
+        <div class="dh-top">
+          <div class="dh-month-nav">
+            <button id="calPrevMonthBtn" type="button" aria-label="Previous month">
+              <svg class="ico sm" viewBox="0 0 24 24"><use href="#i-left"/></svg>
+            </button>
+            <span id="calMonthLabel">December 2026</span>
+            <button id="calNextMonthBtn" type="button" aria-label="Next month">
+              <svg class="ico sm" viewBox="0 0 24 24"><use href="#i-right"/></svg>
+            </button>
+          </div>
+          <span id="calStatusPill" class="dh-status">Pending</span>
+        </div>
+
+        <div class="dh-main">
+          <div>
+            <div id="calHeroKicker" class="dh-kicker">Balance Due</div>
+            <div id="calHeroBill" class="dh-bill">&#8377;0</div>
+            <div id="calHeroRate" class="dh-rate-line">&#8377;64/L &bull; Default 1 L/day</div>
+          </div>
+          <div class="dh-qty-badge">
+            <strong id="calHeroQty">0</strong>
+            <small id="calHeroUnit">Litres</small>
+          </div>
+        </div>
+
+        <div class="dh-stats">
+          <div class="dh-stat">
+            <small data-i18n="stDelivered">Delivered</small>
+            <strong id="calStatDays">0 d</strong>
+          </div>
+          <div class="dh-stat">
+            <small data-i18n="stOff">Off / Skip</small>
+            <strong id="calStatOff">0 d</strong>
+          </div>
+          <div class="dh-stat">
+            <small data-i18n="stTotal">Total Bill</small>
+            <strong id="calStatGross">&#8377;0</strong>
+          </div>
+          <div class="dh-stat">
+            <small data-i18n="stPaid">Paid</small>
+            <strong id="calStatPaid">&#8377;0</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Action Buttons -->
+      <div class="cal-action-bar">
+        <button id="calFillBtn" type="button" class="btn btn-amber btn-sm">
+          <svg class="ico sm" viewBox="0 0 24 24"><use href="#i-bolt"/></svg>
+          <span id="calFillLabel">Fill 1&rarr;Today</span>
+        </button>
+        <button id="calPayBtn" type="button" class="btn btn-success btn-sm">
+          <svg class="ico sm" viewBox="0 0 24 24"><use href="#i-check-circle"/></svg>
+          <span data-i18n="btnPay">Pay</span>
+        </button>
+        <button id="calSlipBtn" type="button" class="btn btn-primary btn-sm">
+          <svg class="ico sm" viewBox="0 0 24 24"><use href="#i-bill"/></svg>
+          <span data-i18n="btnBill">Bill Slip</span>
+        </button>
+      </div>
+
+      <!-- 7-Column Real Month Calendar -->
+      <div class="cal-card">
+        <div class="cal-weekdays">
+          <span>Mon</span>
+          <span>Tue</span>
+          <span>Wed</span>
+          <span>Thu</span>
+          <span>Fri</span>
+          <span>Sat</span>
+          <span class="sun">Sun</span>
+        </div>
+        <div id="calGrid" class="cal-grid"></div>
+        <div class="cal-legend">
+          <span class="leg-item"><i class="leg-dot def"></i><span data-i18n="legDef">Regular</span></span>
+          <span class="leg-item"><i class="leg-dot ext"></i><span data-i18n="legExt">Changed Qty</span></span>
+          <span class="leg-item"><i class="leg-dot off"></i><span data-i18n="legOff">Off / Skip</span></span>
+        </div>
+      </div>
+
+      <div class="cal-hint-box">
+        <svg class="ico sm" viewBox="0 0 24 24"><use href="#i-info"/></svg>
+        <span id="calHintText">Tap any date on the calendar to set quantity (0.5, 1, 1.5, 2, Off or custom) and add a short note.</span>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         VIEW 2: BILLS & PAYMENTS SUMMARY
+         ============================================================ -->
+    <section id="view-bills" class="dd-view">
+      <div class="bills-hero">
+        <div class="bh-top">
+          <div class="dh-month-nav">
+            <button id="blPrevMonthBtn" type="button" aria-label="Previous month">
+              <svg class="ico sm" viewBox="0 0 24 24"><use href="#i-left"/></svg>
+            </button>
+            <span id="blMonthLabel">December 2026</span>
+            <button id="blNextMonthBtn" type="button" aria-label="Next month">
+              <svg class="ico sm" viewBox="0 0 24 24"><use href="#i-right"/></svg>
+            </button>
+          </div>
+          <span id="blStatusBadge" class="dh-status">All Items</span>
+        </div>
+
+        <div class="dh-kicker" data-i18n="blHeroKicker">Total Pending Balance</div>
+        <div id="blHeroBalance" class="dh-bill">&#8377;0</div>
+
+        <div class="bh-stats">
+          <div>
+            <small data-i18n="blTotalBilled">Total Billed</small>
+            <strong id="blTotalGross">&#8377;0</strong>
+          </div>
+          <div>
+            <small data-i18n="blTotalPaid">Paid</small>
+            <strong id="blTotalPaid">&#8377;0</strong>
+          </div>
+          <div>
+            <small data-i18n="blItemsLbl">Active Items</small>
+            <strong id="blItemCount">0</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="seg-bar" role="tablist">
+        <button id="blTabItems" type="button" class="seg-btn active" role="tab" data-i18n="tabItemBills">Item Bills</button>
+        <button id="blTabPays" type="button" class="seg-btn" role="tab" data-i18n="tabPayHist">Payments</button>
+      </div>
+
+      <div id="billsContent"></div>
+    </section>
+
+    <!-- ============================================================
+         VIEW 3: MANAGE ITEMS (MILK / WATER / TIFFIN / PAPER / CUSTOM)
+         ============================================================ -->
+    <section id="view-items" class="dd-view">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;">
+        <div>
+          <h2 style="font-size:19px;font-weight:900;" data-i18n="itemsTitle">Daily Items</h2>
+          <p style="font-size:12.5px;color:var(--muted);" data-i18n="itemsSub">Add milk, water jars, tiffin, newspaper or anything delivered daily.</p>
+        </div>
+        <button id="itAddBtn" type="button" class="btn btn-primary btn-sm">
+          <svg class="ico sm" viewBox="0 0 24 24"><use href="#i-plus"/></svg>
+          <span data-i18n="btnAddItem">Add Item</span>
+        </button>
+      </div>
+
+      <div id="itemsManageGrid" class="items-grid"></div>
+    </section>
+
+    <!-- ============================================================
+         VIEW 4: MORE (SETTINGS, BACKUP, GUIDE, LEGAL & SUITE)
+         ============================================================ -->
+    <section id="view-more" class="dd-view">
+      <div class="dd-card">
+        <div class="dd-card-head">
+          <h3><svg class="ico sm" viewBox="0 0 24 24"><use href="#i-home"/></svg> <span data-i18n="secHouse">Your Name / House Info (For Bill)</span></h3>
+        </div>
+        <div class="dd-card-body">
+          <div class="field-grid-2">
+            <div class="field">
+              <label for="myName" data-i18n="lblMyName">Name / House / Shop</label>
+              <input id="myName" class="inp" type="text" maxlength="50" placeholder="e.g. Sharma Niwas, House 12" />
+            </div>
+            <div class="field">
+              <label for="myPhone" data-i18n="lblMyPhone">Phone (Optional)</label>
+              <input id="myPhone" class="inp" type="tel" maxlength="15" placeholder="e.g. 9876543210" />
+            </div>
+          </div>
+          <div style="display:flex;justify-content:flex-end;">
+            <button id="saveMyInfoBtn" type="button" class="btn btn-primary btn-sm" data-i18n="btnSaveInfo">Save Details</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="dd-card">
+        <div class="dd-card-head">
+          <h3><svg class="ico sm" viewBox="0 0 24 24"><use href="#i-download"/></svg> <span data-i18n="secBackup">Backup &amp; Restore</span></h3>
+        </div>
+        <div class="dd-menu-list">
+          <button id="moreBackupBtn" type="button" class="dd-menu-row">
+            <span class="dd-menu-left"><svg class="ico sm" viewBox="0 0 24 24"><use href="#i-download"/></svg> Save Full Backup (JSON File)</span>
+            <svg class="ico sm" viewBox="0 0 24 24"><use href="#i-right"/></svg>
+          </button>
+          <button id="moreRestoreBtn" type="button" class="dd-menu-row">
+            <span class="dd-menu-left"><svg class="ico sm" viewBox="0 0 24 24"><use href="#i-upload"/></svg> Restore Backup (JSON File)</span>
+            <svg class="ico sm" viewBox="0 0 24 24"><use href="#i-right"/></svg>
+          </button>
+          <button id="moreCsvBtn" type="button" class="dd-menu-row">
+            <span class="dd-menu-left"><svg class="ico sm" viewBox="0 0 24 24"><use href="#i-bill"/></svg> Export Monthly CSV Sheet</span>
+            <svg class="ico sm" viewBox="0 0 24 24"><use href="#i-right"/></svg>
+          </button>
+          <button id="moreShareBtn" type="button" class="dd-menu-row">
+            <span class="dd-menu-left"><svg class="ico sm" viewBox="0 0 24 24"><use href="#i-share"/></svg> Share DailyDrop App</span>
+            <svg class="ico sm" viewBox="0 0 24 24"><use href="#i-right"/></svg>
+          </button>
+          <button id="moreDemoBtn" type="button" class="dd-menu-row">
+            <span class="dd-menu-left"><svg class="ico sm" viewBox="0 0 24 24"><use href="#i-bolt"/></svg> Load Sample Deliveries (Test)</span>
+            <svg class="ico sm" viewBox="0 0 24 24"><use href="#i-right"/></svg>
+          </button>
+          <button id="moreClearBtn" type="button" class="dd-menu-row" style="color:var(--off);">
+            <span class="dd-menu-left"><svg class="ico sm" viewBox="0 0 24 24"><use href="#i-trash"/></svg> Clear All Saved Data</span>
+            <svg class="ico sm" viewBox="0 0 24 24"><use href="#i-right"/></svg>
+          </button>
+        </div>
+        <input id="restoreFileInput" type="file" accept=".json,application/json" style="display:none;" />
+      </div>
+
+      <div class="dd-card">
+        <div class="dd-card-head">
+          <h3><svg class="ico sm" viewBox="0 0 24 24"><use href="#i-book"/></svg> <span data-i18n="secGuide">Guide, Terms &amp; Privacy</span></h3>
+        </div>
+        <details class="dd-acc" open>
+          <summary>How DailyDrop Works</summary>
+          <ul>
+            <li><strong>Pick or Add Item:</strong> Start with Milk, 20L Water Jar, Tiffin or Newspaper, or add your own custom item with exact decimal rate (e.g. ₹64.50/L).</li>
+            <li><strong>Tap Any Date:</strong> Use the quick keypad to pick <em>Off</em>, <em>0.5</em>, <em>1</em>, <em>1.5</em>, <em>2</em>, <em>3</em> or any custom quantity (morning + evening combined).</li>
+            <li><strong>Fill 1&rarr;Today:</strong> Starting mid-month? Tap once to fill all blank days up to today with your regular quantity, then mark only the days skipped or changed.</li>
+            <li><strong>Paid vs Pending:</strong> Record cash/UPI payments separately so your Bill Slip clearly displays <strong>PAID</strong>, <strong>PARTIAL</strong>, or <strong>PENDING</strong>.</li>
+          </ul>
+        </details>
+        <details class="dd-acc">
+          <summary>About, Disclaimer &amp; Privacy</summary>
+          <ul>
+            <li><strong>Private Device Storage:</strong> All items, calendar logs, and payment records stay strictly inside your phone/PC browser. No login, OTP, or server upload. Take a JSON backup before clearing browser cache.</li>
+            <li><strong>Informal Summary Only:</strong> Generated bills are personal convenience summaries — not GST tax invoices or legally certified receipts. Please verify entries with your supplier before payment.</li>
+            <li>Built by <strong>Sahil Ansari (RebWell Co.)</strong> &bull; Feedback on <a href="https://t.me/rebtoolbox_in" target="_blank" rel="noopener" style="color:var(--blue);font-weight:700;text-decoration:underline;">Telegram (@rebtoolbox_in)</a>.</li>
+          </ul>
+        </details>
+      </div>
+
+      <div class="dd-card">
+        <div class="dd-card-head">
+          <h3><svg class="ico sm" viewBox="0 0 24 24"><use href="#i-grid"/></svg> More Free Reb ToolBox Apps</h3>
+        </div>
+        <div class="dd-menu-list">
+          <a class="dd-menu-row" href="https://sahilansari-ui.github.io/" target="_blank" rel="noopener"><span>Reb ToolBox Hub</span><svg class="ico sm" viewBox="0 0 24 24"><use href="#i-right"/></svg></a>
+          <a class="dd-menu-row" href="https://sahilansari-ui.github.io/crewlog/" target="_blank" rel="noopener"><span>HaajriBook (Staff Attendance)</span><svg class="ico sm" viewBox="0 0 24 24"><use href="#i-right"/></svg></a>
+          <a class="dd-menu-row" href="https://sahilansari-ui.github.io/sarkariphotoresizer/" target="_blank" rel="noopener"><span>Sarkari Photo Resizer</span><svg class="ico sm" viewBox="0 0 24 24"><use href="#i-right"/></svg></a>
+          <a class="dd-menu-row" href="https://sahilansari-ui.github.io/resumebiodata/" target="_blank" rel="noopener"><span>RebResume &amp; Biodata</span><svg class="ico sm" viewBox="0 0 24 24"><use href="#i-right"/></svg></a>
+          <a class="dd-menu-row" href="https://sahilansari-ui.github.io/notepress/" target="_blank" rel="noopener"><span>NotePress Pro</span><svg class="ico sm" viewBox="0 0 24 24"><use href="#i-right"/></svg></a>
+          <a class="dd-menu-row" href="https://sahilansari-ui.github.io/rebtyping/" target="_blank" rel="noopener"><span>RebTyping &amp; Calcs</span><svg class="ico sm" viewBox="0 0 24 24"><use href="#i-right"/></svg></a>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ================================================================
+       MODAL 1: BOTTOM QUICK-TAP KEYPAD DRAWER (PER DATE)
+       ================================================================ -->
+  <div id="dayModal" class="sheet-backdrop bottom-sheet" role="dialog" aria-modal="true" aria-labelledby="dayModalTitle">
+    <div class="sheet-box">
+      <div class="sheet-grab"></div>
+      <div class="sheet-head">
+        <h3 id="dayModalTitle"><svg class="ico sm" viewBox="0 0 24 24"><use href="#i-cal"/></svg> <span id="dayItemLabel">Log Delivery</span></h3>
+        <button id="dayCloseBtn" type="button" class="btn btn-icon sm" aria-label="Close">
+          <svg class="ico sm" viewBox="0 0 24 24"><use href="#i-close"/></svg>
+        </button>
+      </div>
+
+      <div class="sheet-body">
+        <div class="day-nav-row">
+          <button id="dayPrevBtn" type="button" class="btn btn-icon sm" aria-label="Previous day">
+            <svg class="ico sm" viewBox="0 0 24 24"><use href="#i-left"/></svg>
+          </button>
+          <strong id="dayDateLabel">27 Dec 2026, Sun</strong>
+          <button id="dayNextBtn" type="button" class="btn btn-icon sm" aria-label="Next day">
+            <svg class="ico sm" viewBox="0 0 24 24"><use href="#i-right"/></svg>
+          </button>
+        </div>
+
+        <div id="dayQtyPad" class="qty-pad"></div>
+
+        <div class="field-grid-2">
+          <div class="field">
+            <label for="dayCustomQty">Custom Quantity (<span id="dayUnitTag">L</span>)</label>
+            <input id="dayCustomQty" class="inp" type="number" min="0" step="any" placeholder="e.g. 2.5" inputmode="decimal" />
+          </div>
+          <div class="field">
+            <label for="dayNote">Short Note (Optional)</label>
+            <input id="dayNote" class="inp" type="text" maxlength="40" placeholder="e.g. Extra for guests" />
+          </div>
+        </div>
+      </div>
+
+      <div class="sheet-foot">
+        <button id="dayDeleteBtn" type="button" class="btn btn-danger btn-sm" style="margin-right:auto;display:none;">
+          <svg class="ico sm" viewBox="0 0 24 24"><use href="#i-trash"/></svg> Clear
+        </button>
+        <button id="daySaveBtn" type="button" class="btn btn-primary btn-sm">Save Entry</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================================================================
+       MODAL 2: ADD / EDIT DELIVERY ITEM
+       ================================================================ -->
+  <div id="itemModal" class="sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="itemModalTitle">
+    <div class="sheet-box">
+      <div class="sheet-head">
+        <h3 id="itemModalTitle"><svg class="ico sm" viewBox="0 0 24 24"><use href="#i-layers"/></svg> <span id="itemModalTitleText">Add Item</span></h3>
+        <button id="itemCloseBtn" type="button" class="btn btn-icon sm" aria-label="Close">
+          <svg class="ico sm" viewBox="0 0 24 24"><use href="#i-close"/></svg>
+        </button>
+      </div>
+
+      <form id="itemForm" novalidate>
+        <div class="sheet-body">
+          <input id="itEditId" type="hidden" value="" />
+
+          <div>
+            <span style="font-size:11.5px;font-weight:700;color:var(--muted);display:block;margin-bottom:6px;">Quick Presets</span>
+            <div id="itPresetStrip" class="preset-strip">
+              <button type="button" class="preset-pill" data-preset="milk">Milk (L)</button>
+              <button type="button" class="preset-pill" data-preset="water">20L Water Jar</button>
+              <button type="button" class="preset-pill" data-preset="tiffin">Tiffin Dabba</button>
+              <button type="button" class="preset-pill" data-preset="news">Newspaper</button>
+              <button type="button" class="preset-pill" data-preset="curd">Curd / Dahi</button>
+            </div>
+          </div>
+
+          <div class="field-grid-2">
+            <div class="field">
+              <label for="itName">Item Name *</label>
+              <input id="itName" class="inp" type="text" required maxlength="32" placeholder="e.g. Cow Milk" />
+            </div>
+            <div class="field">
+              <label for="itUnit">Unit *</label>
+              <input id="itUnit" class="inp" type="text" required maxlength="10" placeholder="e.g. L, Jar, Dabba" />
+            </div>
+          </div>
+
+          <div class="field-grid-2">
+            <div class="field">
+              <label for="itDefQty">Default Daily Qty *</label>
+              <input id="itDefQty" class="inp" type="number" min="0.01" step="any" required placeholder="e.g. 1.5" inputmode="decimal" />
+            </div>
+            <div class="field">
+              <label for="itRate">Rate per Unit (&#8377;) *</label>
+              <input id="itRate" class="inp" type="number" min="0" step="any" required placeholder="e.g. 64.50" inputmode="decimal" />
+            </div>
+          </div>
+
+          <div class="field-grid-2">
+            <div class="field">
+              <label for="itVendor">Supplier / Vendor Name</label>
+              <input id="itVendor" class="inp" type="text" maxlength="40" placeholder="e.g. Yadav Dairy" />
+            </div>
+            <div class="field">
+              <label for="itPhone">Supplier WhatsApp No.</label>
+              <input id="itPhone" class="inp" type="tel" maxlength="15" placeholder="10-digit (optional)" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Icon</label>
+            <div id="itIconPicker" class="icon-picker">
+              <button type="button" class="icon-opt active" data-icon="i-drop" aria-label="Milk drop"><svg class="ico sm" viewBox="0 0 24 24"><use href="#i-drop"/></svg></button>
+              <button type="button" class="icon-opt" data-icon="i-water" aria-label="Water jar"><svg class="ico sm" viewBox="0 0 24 24"><use href="#i-water"/></svg></button>
+              <button type="button" class="icon-opt" data-icon="i-tiffin" aria-label="Tiffin box"><svg class="ico sm" viewBox="0 0 24 24"><use href="#i-tiffin"/></svg></button>
+              <button type="button" class="icon-opt" data-icon="i-news" aria-label="Newspaper"><svg class="ico sm" viewBox="0 0 24 24"><use href="#i-news"/></svg></button>
+              <button type="button" class="icon-opt" data-icon="i-bag" aria-label="Grocery bag"><svg class="ico sm" viewBox="0 0 24 24"><use href="#i-bag"/></svg></button>
+              <button type="button" class="icon-opt" data-icon="i-box" aria-label="Box"><svg class="ico sm" viewBox="0 0 24 24"><use href="#i-box"/></svg></button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Color Tag</label>
+            <div id="itColorPicker" class="color-picker">
+              <button type="button" class="color-opt active" data-color="#1d6fb8" style="background:#1d6fb8;" aria-label="Blue"></button>
+              <button type="button" class="color-opt" data-color="#0284c7" style="background:#0284c7;" aria-label="Sky"></button>
+              <button type="button" class="color-opt" data-color="#d97706" style="background:#d97706;" aria-label="Amber"></button>
+              <button type="button" class="color-opt" data-color="#059669" style="background:#059669;" aria-label="Green"></button>
+              <button type="button" class="color-opt" data-color="#7c3aed" style="background:#7c3aed;" aria-label="Purple"></button>
+              <button type="button" class="color-opt" data-color="#e11d48" style="background:#e11d48;" aria-label="Rose"></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="sheet-foot">
+          <button id="itDeleteBtn" type="button" class="btn btn-danger btn-sm" style="margin-right:auto;display:none;">
+            <svg class="ico sm" viewBox="0 0 24 24"><use href="#i-trash"/></svg> Delete
+          </button>
+          <button id="itCancelBtn" type="button" class="btn btn-sm">Cancel</button>
+          <button id="itSaveBtn" type="submit" class="btn btn-primary btn-sm">Save Item</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================================================================
+       MODAL 3: RECORD PAYMENT (CASH / UPI / BANK)
+       ================================================================ -->
+  <div id="payModal" class="sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="payModalTitle">
+    <div class="sheet-box">
+      <div class="sheet-head">
+        <h3 id="payModalTitle"><svg class="ico sm" viewBox="0 0 24 24"><use href="#i-check-circle"/></svg> <span>Record Payment</span></h3>
+        <button id="payCloseBtn" type="button" class="btn btn-icon sm" aria-label="Close">
+          <svg class="ico sm" viewBox="0 0 24 24"><use href="#i-close"/></svg>
+        </button>
+      </div>
+
+      <div class="sheet-body">
+        <div class="field-grid-2">
+          <div class="field">
+            <label for="payItemSelect">Item *</label>
+            <select id="payItemSelect" class="inp"></select>
+          </div>
+          <div class="field">
+            <label for="payMonth">For Bill Month *</label>
+            <input id="payMonth" class="inp" type="month" />
+          </div>
+        </div>
+
+        <div id="paySummaryBox" class="pay-box-summary"></div>
+
+        <div class="field-grid-2">
+          <div class="field">
+            <label for="payDate">Paid Date *</label>
+            <input id="payDate" class="inp" type="date" />
+          </div>
+          <div class="field">
+            <label for="payAmount">Amount Paid (&#8377;) *</label>
+            <input id="payAmount" class="inp" type="number" min="0.01" step="any" placeholder="Enter amount" inputmode="decimal" />
+          </div>
+        </div>
+
+        <button id="payFillFullBtn" type="button" class="btn btn-soft btn-sm" style="width:100%;">
+          Fill Full Pending Balance
+        </button>
+
+        <div class="field-grid-2">
+          <div class="field">
+            <label for="payMode">Mode</label>
+            <select id="payMode" class="inp">
+              <option value="Cash">Cash</option>
+              <option value="UPI">UPI</option>
+              <option value="Bank">Bank</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="payNote">Remark (Optional)</label>
+            <input id="payNote" class="inp" type="text" maxlength="45" placeholder="e.g. Full month paid" />
+          </div>
+        </div>
+
+        <button id="paySaveBtn" type="button" class="btn btn-success" style="width:100%;">
+          <svg class="ico sm" viewBox="0 0 24 24"><use href="#i-check-circle"/></svg> Save Payment
+        </button>
+
+        <div id="payHistoryWrap" style="border-top:1px solid var(--line);padding-top:10px;display:none;">
+          <strong style="font-size:11.5px;color:var(--muted);display:block;margin-bottom:6px;text-transform:uppercase;">Payments for This Month</strong>
+          <div id="payHistoryList" style="display:flex;flex-direction:column;gap:6px;"></div>
+        </div>
+      </div>
+
+      <div class="sheet-foot">
+        <button id="payDoneBtn" type="button" class="btn btn-sm">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================================================================
+       MODAL 4: CLEAN BILL SLIP (WITH MINI MONTH GRID)
+       ================================================================ -->
+  <div id="slipModal" class="sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="slipModalTitle">
+    <div class="sheet-box slip-box">
+      <div class="sheet-head">
+        <h3 id="slipModalTitle"><svg class="ico sm" viewBox="0 0 24 24"><use href="#i-bill"/></svg> <span>Monthly Bill Slip</span></h3>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <input id="slipMonthInput" class="inp inp-top" type="month" aria-label="Bill month" />
+          <button id="slipCloseBtn" type="button" class="btn btn-icon sm" aria-label="Close">
+            <svg class="ico sm" viewBox="0 0 24 24"><use href="#i-close"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="slip-wrap">
+        <div id="milkBillSheet" class="milk-bill"></div>
+      </div>
+
+      <div class="sheet-foot">
+        <div class="slip-btn-row">
+          <button id="slipPayBtn" type="button" class="btn btn-success btn-sm">
+            <svg class="ico sm" viewBox="0 0 24 24"><use href="#i-check-circle"/></svg> Pay
+          </button>
+          <button id="slipWaBtn" type="button" class="btn btn-wa btn-sm">
+            <svg class="ico sm" viewBox="0 0 24 24"><use href="#i-msg"/></svg> WhatsApp
+          </button>
+          <button id="slipPrintBtn" type="button" class="btn btn-primary btn-sm">
+            <svg class="ico sm" viewBox="0 0 24 24"><use href="#i-print"/></svg> PDF
+          </button>
+          <button id="slipCopyBtn" type="button" class="btn btn-sm">
+            <svg class="ico sm" viewBox="0 0 24 24"><use href="#i-copy"/></svg> Copy
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="ddToast" class="dd-toast" role="status" aria-live="polite"></div>
+
+  <script src="./app.js?v=1"></script>
+</body>
+</html>
