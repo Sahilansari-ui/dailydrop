@@ -1,5 +1,5 @@
 /* =====================================================================
-   DailyDrop v1 — Milk, Water Jar, Tiffin & Daily Delivery Calendar
+   DailyDrop v2 — Highlighted Supplier • Optional On-Screen Sign • A4 Print
    Decimal Qty/Rates • Payments • Android Back Fix • JSON/CSV • EN/HI/Hinglish
    ===================================================================== */
 (function () {
@@ -124,21 +124,24 @@
   let activeLang = "en";
   let selectedMonth = localDateStr().slice(0, 7);
   let activeItemId = state.items[0] ? state.items[0].id : null;
-  let billsTab = "items"; // "items" | "pays"
+  let billsTab = "items";
 
-  // Day drawer draft state
   let activeDayDate = localDateStr();
-  let dayDraftMode = ""; // "qty" | "off" | ""
+  let dayDraftMode = "";
   let dayDraftQty = 0;
 
-  // Item modal selections
   let draftIcon = "i-drop";
   let draftColor = "#1d6fb8";
 
-  // Slip state
   let activeSlipItemId = null;
 
-  // Install prompt & Android Back history stack
+  // Signature pad state
+  let activeSignRole = "customer"; // "supplier" | "customer"
+  let signDrawing = false;
+  let signHasInk = false;
+  let signCanvasW = 360;
+  let signCanvasH = 190;
+
   let deferredInstallPrompt = null;
   const modalStack = [];
   let ignoreNextPop = false;
@@ -168,6 +171,11 @@
 
   function safeIcon(ic) {
     return VALID_ICONS.includes(ic) ? ic : "i-drop";
+  }
+
+  function safePngDataUrl(val) {
+    const s = String(val || "");
+    return /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(s) ? s : "";
   }
 
   function makeId(prefix) {
@@ -271,16 +279,17 @@
       : `https://wa.me/?text=${encodeURIComponent(text)}`;
   }
 
-  /* ---------- STORAGE ---------- */
+  /* ---------- STORAGE (BACKWARD-COMPATIBLE WITH dailydrop_data_v1) ---------- */
   function starterState() {
     return {
-      meta: { name: "", phone: "" },
+      meta: { name: "", phone: "", defaultCustomerSign: "" },
       items: [
         { id: "it_milk", name: "Milk", unit: "L", defQty: 1, rate: 64, vendor: "", phone: "", icon: "i-drop", color: "#1d6fb8" },
         { id: "it_water", name: "20L Water Jar", unit: "Jar", defQty: 1, rate: 40, vendor: "", phone: "", icon: "i-water", color: "#0284c7" }
       ],
       logs: {},
-      payments: []
+      payments: [],
+      billSigns: {}
     };
   }
 
@@ -298,14 +307,26 @@
           color: safeColor(it.color)
         }))
       : [];
+
+    const rawSigns = p && p.billSigns && typeof p.billSigns === "object" ? p.billSigns : {};
+    const billSigns = {};
+    Object.keys(rawSigns).forEach((k) => {
+      const entry = rawSigns[k] || {};
+      const sup = safePngDataUrl(entry.supplier);
+      const cust = safePngDataUrl(entry.customer);
+      if (sup || cust) billSigns[k] = { supplier: sup, customer: cust };
+    });
+
     return {
       meta: {
         name: String((p && p.meta && p.meta.name) || ""),
-        phone: String((p && p.meta && p.meta.phone) || "")
+        phone: String((p && p.meta && p.meta.phone) || ""),
+        defaultCustomerSign: safePngDataUrl(p && p.meta && p.meta.defaultCustomerSign)
       },
       items,
       logs: p && p.logs && typeof p.logs === "object" ? p.logs : {},
-      payments: Array.isArray(p && p.payments) ? p.payments : []
+      payments: Array.isArray(p && p.payments) ? p.payments : [],
+      billSigns
     };
   }
 
@@ -331,6 +352,25 @@
     }
   }
 
+  function signKey(itemId, ym) {
+    return `${itemId}_${ym}`;
+  }
+
+  function getBillSign(itemId, ym, role) {
+    const rec = state.billSigns[signKey(itemId, ym)];
+    return rec ? safePngDataUrl(rec[role]) : "";
+  }
+
+  function setBillSign(itemId, ym, role, dataUrl) {
+    const key = signKey(itemId, ym);
+    if (!state.billSigns[key]) state.billSigns[key] = { supplier: "", customer: "" };
+    state.billSigns[key][role] = safePngDataUrl(dataUrl);
+    if (!state.billSigns[key].supplier && !state.billSigns[key].customer) {
+      delete state.billSigns[key];
+    }
+    saveState();
+  }
+
   function getItem(id) {
     return state.items.find((it) => it.id === id) || null;
   }
@@ -338,11 +378,7 @@
   function getLog(dateStr, itemId) {
     const rec = state.logs[dateStr] && state.logs[dateStr][itemId];
     if (!rec) return null;
-    return {
-      qty: Math.max(0, round2(rec.qty)),
-      off: Boolean(rec.off),
-      note: String(rec.note || "")
-    };
+    return { qty: Math.max(0, round2(rec.qty)), off: Boolean(rec.off), note: String(rec.note || "") };
   }
 
   function setLog(dateStr, itemId, entry) {
@@ -362,22 +398,15 @@
 
   function calcItemMonth(item, ym) {
     const prefix = ym + "-";
-    let totalQty = 0;
-    let delivDays = 0;
-    let offDays = 0;
+    let totalQty = 0, delivDays = 0, offDays = 0;
     const offDates = [];
 
     Object.keys(state.logs).sort().forEach((d) => {
       if (!d.startsWith(prefix)) return;
       const rec = state.logs[d] && state.logs[d][item.id];
       if (!rec) return;
-      if (rec.off) {
-        offDays += 1;
-        offDates.push(d);
-      } else if (Number(rec.qty) > 0) {
-        delivDays += 1;
-        totalQty += Number(rec.qty);
-      }
+      if (rec.off) { offDays += 1; offDates.push(d); }
+      else if (Number(rec.qty) > 0) { delivDays += 1; totalQty += Number(rec.qty); }
     });
 
     totalQty = round2(totalQty);
@@ -389,7 +418,7 @@
     const totalPaid = round2(payItems.reduce((s, p) => s + (Number(p.amount) || 0), 0));
     const balance = round2(gross - totalPaid);
 
-    let payState = "due"; // "paid" | "partial" | "due"
+    let payState = "due";
     if (gross > 0 && balance <= 0.009) payState = "paid";
     else if (totalPaid > 0 && balance > 0.009) payState = "partial";
 
@@ -442,12 +471,8 @@
     }
 
     activeView = nextView;
-    document.querySelectorAll(".dd-view").forEach((el) => {
-      el.classList.toggle("active", el.id === `view-${activeView}`);
-    });
-    document.querySelectorAll(".dd-nav-btn[data-view]").forEach((btn) => {
-      btn.classList.toggle("active", btn.getAttribute("data-view") === activeView);
-    });
+    document.querySelectorAll(".dd-view").forEach((el) => el.classList.toggle("active", el.id === `view-${activeView}`));
+    document.querySelectorAll(".dd-nav-btn[data-view]").forEach((btn) => btn.classList.toggle("active", btn.getAttribute("data-view") === activeView));
 
     renderActiveView();
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -488,7 +513,6 @@
     $("calMonthLabel").textContent = formatMonthLabel(selectedMonth);
     const active = ensureActiveItem();
 
-    // Horizontal item pill strip
     const pills = state.items.map((it) => `
       <button type="button" class="item-pill${active && it.id === active.id ? " active" : ""}" data-pick-item="${escHtml(it.id)}" role="tab" aria-selected="${active && it.id === active.id ? "true" : "false"}">
         <i class="item-dot" style="background:${safeColor(it.color)};"></i>
@@ -535,16 +559,9 @@
 
     const m = calcItemMonth(active, selectedMonth);
     const pill = $("calStatusPill");
-    if (m.payState === "paid") {
-      pill.textContent = activeLang === "hi" ? "चुकाया गया" : "PAID";
-      pill.className = "dh-status paid";
-    } else if (m.payState === "partial") {
-      pill.textContent = activeLang === "hi" ? "आधा दिया" : "PARTIAL";
-      pill.className = "dh-status partial";
-    } else {
-      pill.textContent = activeLang === "hi" ? "बाकी" : "PENDING";
-      pill.className = "dh-status";
-    }
+    if (m.payState === "paid") { pill.textContent = activeLang === "hi" ? "चुकाया गया" : "PAID"; pill.className = "dh-status paid"; }
+    else if (m.payState === "partial") { pill.textContent = activeLang === "hi" ? "आधा दिया" : "PARTIAL"; pill.className = "dh-status partial"; }
+    else { pill.textContent = activeLang === "hi" ? "बाकी" : "PENDING"; pill.className = "dh-status"; }
 
     $("calHeroKicker").textContent = m.balance < -0.004
       ? (activeLang === "hi" ? "अतिरिक्त जमा (क्रेडिट)" : "Advance Credit")
@@ -562,40 +579,27 @@
     $("calStatGross").textContent = fmtINR(m.gross);
     $("calStatPaid").textContent = fmtINR(m.totalPaid);
 
-    // Fill button smart label
     const todayIso = localDateStr();
     const curYm = todayIso.slice(0, 7);
     const todayDay = Number(todayIso.slice(8, 10));
-    if (selectedMonth === curYm) {
-      $("calFillLabel").textContent = `Fill 1→${todayDay} (${fmtNum(active.defQty)})`;
-      fillBtn.disabled = false;
-    } else if (selectedMonth < curYm) {
-      $("calFillLabel").textContent = `Fill Month (${fmtNum(active.defQty)})`;
-      fillBtn.disabled = false;
-    } else {
-      $("calFillLabel").textContent = "Future Month";
-      fillBtn.disabled = true;
-    }
+    if (selectedMonth === curYm) { $("calFillLabel").textContent = `Fill 1→${todayDay} (${fmtNum(active.defQty)})`; fillBtn.disabled = false; }
+    else if (selectedMonth < curYm) { $("calFillLabel").textContent = `Fill Month (${fmtNum(active.defQty)})`; fillBtn.disabled = false; }
+    else { $("calFillLabel").textContent = "Future Month"; fillBtn.disabled = true; }
 
-    // Hint text
     $("calHintText").textContent = activeLang === "hi"
       ? "किसी भी तारीख पर टैप करें और मात्रा (0.5, 1, 1.5, 2, Off या अपनी संख्या) व छोटा नोट सेव करें।"
       : activeLang === "hinglish"
         ? "Kisi bhi date par tap karo aur quantity (0.5, 1, 1.5, 2, Off ya custom) aur note save karo."
         : "Tap any date on the calendar to set quantity (0.5, 1, 1.5, 2, Off or custom) and add a short note.";
 
-    // Build 7-column Monday-start calendar
     const [yr, mo] = selectedMonth.split("-").map(Number);
-    const firstDow = new Date(yr, mo - 1, 1).getDay();
-    const leadBlanks = (firstDow + 6) % 7;
+    const leadBlanks = (new Date(yr, mo - 1, 1).getDay() + 6) % 7;
     const totalDays = daysInMonth(selectedMonth);
     const unitTrim = String(active.unit || "").trim();
     const shortSuffix = unitTrim.length <= 2 ? unitTrim : "";
 
     const cells = [];
-    for (let i = 0; i < leadBlanks; i++) {
-      cells.push(`<div class="cal-cell is-empty" aria-hidden="true"></div>`);
-    }
+    for (let i = 0; i < leadBlanks; i++) cells.push(`<div class="cal-cell is-empty" aria-hidden="true"></div>`);
 
     for (let day = 1; day <= totalDays; day++) {
       const dd = String(day).padStart(2, "0");
@@ -606,26 +610,15 @@
       const isFuture = iso > todayIso;
       const rec = getLog(iso, active.id);
 
-      let stateCls = "";
-      let badge = "—";
+      let stateCls = "", badge = "—";
       if (rec) {
-        if (rec.off) {
-          stateCls = "is-off";
-          badge = "Off";
-        } else if (rec.qty > 0) {
+        if (rec.off) { stateCls = "is-off"; badge = "Off"; }
+        else if (rec.qty > 0) {
           stateCls = Math.abs(rec.qty - active.defQty) < 0.005 ? "has-qty" : "is-extra";
           badge = `${fmtNum(rec.qty)}${shortSuffix}`;
         }
       }
-
-      const cls = [
-        "cal-cell",
-        isSun ? "is-sun" : "",
-        isToday ? "is-today" : "",
-        isFuture ? "is-future" : "",
-        stateCls
-      ].filter(Boolean).join(" ");
-
+      const cls = ["cal-cell", isSun ? "is-sun" : "", isToday ? "is-today" : "", isFuture ? "is-future" : "", stateCls].filter(Boolean).join(" ");
       cells.push(`
         <button type="button" class="${cls}" data-cal-date="${iso}" aria-label="${escHtml(formatPrettyDate(iso))} ${escHtml(badge)}">
           ${rec && rec.note ? '<span class="cal-dot" aria-hidden="true"></span>' : ""}
@@ -634,7 +627,6 @@
         </button>
       `);
     }
-
     $("calGrid").innerHTML = cells.join("");
   }
 
@@ -656,25 +648,20 @@
     $("blStatusBadge").textContent = `${state.items.length} Item${state.items.length === 1 ? "" : "s"}`;
 
     const wrap = $("billsContent");
-
     if (billsTab === "items") {
       if (!summaries.length) {
         wrap.innerHTML = `<div class="dd-card"><div class="empty-box"><strong>No items added</strong><p>Add your daily delivery items to view monthly bills here.</p></div></div>`;
         return;
       }
-
       wrap.innerHTML = `<div class="bill-cards">${summaries.map((m) => {
         const it = m.item;
         const stCls = m.payState === "paid" ? "paid" : m.payState === "partial" ? "partial" : "due";
         const stLbl = m.payState === "paid" ? "PAID" : m.payState === "partial" ? "PARTIAL" : "PENDING";
         const balCls = m.payState === "paid" ? " settled" : m.balance < -0.004 ? " neg" : "";
-
         return `
           <div class="bill-card">
             <div class="bc-head">
-              <div class="bc-icon" style="background:${safeColor(it.color)};">
-                <svg class="ico" viewBox="0 0 24 24"><use href="#${safeIcon(it.icon)}"/></svg>
-              </div>
+              <div class="bc-icon" style="background:${safeColor(it.color)};"><svg class="ico" viewBox="0 0 24 24"><use href="#${safeIcon(it.icon)}"/></svg></div>
               <div class="bc-info">
                 <strong>${escHtml(it.name)}</strong>
                 <small>${fmtINR(it.rate)}/${escHtml(it.unit)}${it.vendor ? ` • ${escHtml(it.vendor)}` : ""}</small>
@@ -684,7 +671,6 @@
                 <strong class="${balCls}">${fmtINR(m.balance)}</strong>
               </div>
             </div>
-
             <div class="bc-meta">
               <span class="meta-pill">${fmtNum(m.totalQty)} ${escHtml(it.unit)}</span>
               <span class="meta-pill">${m.delivDays} days</span>
@@ -692,7 +678,6 @@
               <span class="meta-pill">Bill: ${fmtINR(m.gross)}</span>
               ${m.totalPaid > 0 ? `<span class="meta-pill" style="color:var(--ok);">Paid: ${fmtINR(m.totalPaid)}</span>` : ""}
             </div>
-
             <div class="bc-actions">
               <button type="button" class="btn btn-sm" data-bl-cal="${escHtml(it.id)}">Calendar</button>
               <button type="button" class="btn btn-success btn-sm" data-bl-pay="${escHtml(it.id)}">Pay</button>
@@ -705,12 +690,10 @@
       const pays = state.payments
         .filter((p) => p.month === selectedMonth || (!p.month && String(p.date || "").startsWith(selectedMonth + "-")))
         .sort((x, y) => String(y.date).localeCompare(String(x.date)));
-
       if (!pays.length) {
         wrap.innerHTML = `<div class="dd-card"><div class="empty-box"><strong>No payments in ${escHtml(formatMonthLabel(selectedMonth))}</strong><p>Tap "Pay" on any item to record cash, UPI, or bank settlements.</p></div></div>`;
         return;
       }
-
       wrap.innerHTML = `<div class="dd-card">${pays.map((p) => {
         const it = getItem(p.itemId);
         return `
@@ -721,9 +704,7 @@
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
               <span class="pay-amt">${fmtINR(p.amount)}</span>
-              <button type="button" class="btn btn-danger btn-icon sm" data-bl-del-pay="${escHtml(p.id)}" aria-label="Delete payment">
-                <svg class="ico sm" viewBox="0 0 24 24"><use href="#i-trash"/></svg>
-              </button>
+              <button type="button" class="btn btn-danger btn-icon sm" data-bl-del-pay="${escHtml(p.id)}" aria-label="Delete payment"><svg class="ico sm" viewBox="0 0 24 24"><use href="#i-trash"/></svg></button>
             </div>
           </div>
         `;
@@ -738,12 +719,9 @@
       wrap.innerHTML = `<div class="dd-card" style="grid-column:1 / -1;"><div class="empty-box"><strong>No items yet</strong><p>Tap "+ Add Item" to create Milk, 20L Water Jar, Tiffin, Newspaper or custom deliveries.</p></div></div>`;
       return;
     }
-
     wrap.innerHTML = state.items.map((it) => `
       <div class="item-manage-card">
-        <div class="bc-icon" style="background:${safeColor(it.color)};">
-          <svg class="ico" viewBox="0 0 24 24"><use href="#${safeIcon(it.icon)}"/></svg>
-        </div>
+        <div class="bc-icon" style="background:${safeColor(it.color)};"><svg class="ico" viewBox="0 0 24 24"><use href="#${safeIcon(it.icon)}"/></svg></div>
         <div class="im-info">
           <strong>${escHtml(it.name)}</strong>
           <div class="im-chips">
@@ -753,9 +731,7 @@
           </div>
         </div>
         <div class="im-actions">
-          <button type="button" class="btn btn-icon sm" data-it-edit="${escHtml(it.id)}" aria-label="Edit ${escHtml(it.name)}">
-            <svg class="ico sm" viewBox="0 0 24 24"><use href="#i-edit"/></svg>
-          </button>
+          <button type="button" class="btn btn-icon sm" data-it-edit="${escHtml(it.id)}" aria-label="Edit ${escHtml(it.name)}"><svg class="ico sm" viewBox="0 0 24 24"><use href="#i-edit"/></svg></button>
           <button type="button" class="btn btn-soft btn-sm" data-it-open="${escHtml(it.id)}">Open</button>
         </div>
       </div>
@@ -768,7 +744,7 @@
     if ($("myPhone") && document.activeElement !== $("myPhone")) $("myPhone").value = state.meta.phone || "";
   }
 
-  /* ---------- MODAL 1: QUICK-TAP DAY KEYPAD DRAWER ---------- */
+  /* ---------- MODAL 1: DAY KEYPAD ---------- */
   function buildQtyOptions(item) {
     const u = String(item.unit || "").trim().toLowerCase();
     const isDec = ["l", "ltr", "litre", "liter", "kg", "kilo", "gm", "g"].includes(u);
@@ -831,16 +807,9 @@
     if (!item) return;
     const note = $("dayNote").value.trim();
 
-    if (dayDraftMode === "off") {
-      setLog(activeDayDate, item.id, { off: true, qty: 0, note });
-      showToast(`Marked Off (${formatINDate(activeDayDate)})`);
-    } else if (dayDraftMode === "qty" && dayDraftQty > 0) {
-      setLog(activeDayDate, item.id, { off: false, qty: dayDraftQty, note });
-      showToast(`Saved ${fmtNum(dayDraftQty)} ${item.unit}`);
-    } else {
-      setLog(activeDayDate, item.id, null);
-      showToast("Entry cleared");
-    }
+    if (dayDraftMode === "off") { setLog(activeDayDate, item.id, { off: true, qty: 0, note }); showToast(`Marked Off (${formatINDate(activeDayDate)})`); }
+    else if (dayDraftMode === "qty" && dayDraftQty > 0) { setLog(activeDayDate, item.id, { off: false, qty: dayDraftQty, note }); showToast(`Saved ${fmtNum(dayDraftQty)} ${item.unit}`); }
+    else { setLog(activeDayDate, item.id, null); showToast("Entry cleared"); }
 
     selectedMonth = activeDayDate.slice(0, 7);
     closeModal("dayModal");
@@ -849,12 +818,8 @@
 
   /* ---------- MODAL 2: ADD / EDIT ITEM ---------- */
   function syncIconColorPickers() {
-    document.querySelectorAll("#itIconPicker .icon-opt").forEach((b) => {
-      b.classList.toggle("active", b.getAttribute("data-icon") === draftIcon);
-    });
-    document.querySelectorAll("#itColorPicker .color-opt").forEach((b) => {
-      b.classList.toggle("active", b.getAttribute("data-color").toLowerCase() === draftColor.toLowerCase());
-    });
+    document.querySelectorAll("#itIconPicker .icon-opt").forEach((b) => b.classList.toggle("active", b.getAttribute("data-icon") === draftIcon));
+    document.querySelectorAll("#itColorPicker .color-opt").forEach((b) => b.classList.toggle("active", b.getAttribute("data-color").toLowerCase() === draftColor.toLowerCase()));
   }
 
   function openItemModal(itemId) {
@@ -909,7 +874,6 @@
       activeItemId = rec.id;
       showToast(`${rec.name} added!`);
     }
-
     saveState();
     closeModal("itemModal");
     renderActiveView();
@@ -929,6 +893,7 @@
       }
     });
     state.payments = state.payments.filter((p) => p.itemId !== id);
+    Object.keys(state.billSigns).forEach((k) => { if (k.startsWith(id + "_")) delete state.billSigns[k]; });
     if (activeItemId === id) activeItemId = state.items[0] ? state.items[0].id : null;
     saveState();
     closeModal("itemModal");
@@ -936,7 +901,7 @@
     showToast(`${it.name} deleted.`);
   }
 
-  /* ---------- MODAL 3: PAYMENT RECORDING ---------- */
+  /* ---------- MODAL 3: PAYMENT ---------- */
   function openPayModal(itemId, ymOverride) {
     if (!state.items.length) { showToast("Add an item first."); return; }
     const sel = $("payItemSelect");
@@ -986,9 +951,7 @@
           <strong style="color:var(--ok);">${fmtINR(p.amount)}</strong>
           <span style="color:var(--text-soft);"> • ${escHtml(formatINDate(p.date))} • ${escHtml(p.mode || "Cash")}${p.note ? ` • ${escHtml(p.note)}` : ""}</span>
         </div>
-        <button type="button" class="btn btn-danger btn-icon sm" data-p-del="${escHtml(p.id)}" aria-label="Delete payment">
-          <svg class="ico sm" viewBox="0 0 24 24"><use href="#i-trash"/></svg>
-        </button>
+        <button type="button" class="btn btn-danger btn-icon sm" data-p-del="${escHtml(p.id)}" aria-label="Delete payment"><svg class="ico sm" viewBox="0 0 24 24"><use href="#i-trash"/></svg></button>
       </div>
     `).join("");
   }
@@ -1005,13 +968,8 @@
     const defNote = amt >= before.balance - 0.01 && before.balance > 0 ? "Full month paid" : "Part payment";
 
     state.payments.push({
-      id: makeId("p"),
-      itemId: item.id,
-      month: ym,
-      date: dateVal,
-      amount: round2(amt),
-      mode: $("payMode").value || "Cash",
-      note: $("payNote").value.trim() || defNote
+      id: makeId("p"), itemId: item.id, month: ym, date: dateVal,
+      amount: round2(amt), mode: $("payMode").value || "Cash", note: $("payNote").value.trim() || defNote
     });
     saveState();
     $("payAmount").value = "";
@@ -1022,7 +980,7 @@
     showToast(`${fmtINR(amt)} payment saved!`);
   }
 
-  /* ---------- MODAL 4: BILL SLIP WITH MINI CALENDAR ---------- */
+  /* ---------- MODAL 4: BILL SLIP (HIGHLIGHTED SUPPLIER + SIGN BOXES) ---------- */
   function openSlipModal(itemId, ymOverride) {
     const it = getItem(itemId);
     if (!it) return;
@@ -1042,16 +1000,18 @@
 
   function renderMilkBill(item, ym) {
     const m = calcItemMonth(item, ym);
-    const house = state.meta.name.trim() || "DailyDrop";
-    const housePhone = state.meta.phone.trim();
+    const customerName = state.meta.name.trim() || "Household / Customer";
+    const customerPhone = state.meta.phone.trim();
+    const supplierName = item.vendor.trim() || "Supplier / Shop";
+    const supplierPhone = item.phone.trim();
+
     const stCls = m.payState === "paid" ? "paid" : m.payState === "partial" ? "partial" : "due";
     const stLbl = m.payState === "paid" ? "PAID IN FULL" : m.payState === "partial" ? "PARTIAL PAID" : "PENDING";
 
-    // Mini calendar strip
     const [yr, mo] = ym.split("-").map(Number);
     const blanks = (new Date(yr, mo - 1, 1).getDay() + 6) % 7;
     const totalDays = daysInMonth(ym);
-    const mc = ["M", "T", "W", "T", "F", "S", "S"].map((w) => `<div class="mb-mc-cell" style="font-weight:800;color:#64748b;">${w}</div>`);
+    const mc = ["M", "T", "W", "T", "F", "S", "S"].map((w) => `<div class="mb-mc-cell" style="font-weight:800;color:#475569;">${w}</div>`);
     for (let i = 0; i < blanks; i++) mc.push(`<div class="mb-mc-cell"></div>`);
     for (let day = 1; day <= totalDays; day++) {
       const dd = String(day).padStart(2, "0");
@@ -1069,6 +1029,9 @@
       </div>
     `).join("");
 
+    const supSign = getBillSign(item.id, ym, "supplier");
+    const custSign = getBillSign(item.id, ym, "customer");
+
     const totCls = m.balance < -0.004 ? " excess" : m.payState === "paid" ? " settled" : "";
     const totLbl = m.balance < -0.004 ? "Advance Credit" : m.payState === "paid" ? "Balance Due (Settled)" : "Balance Payable";
 
@@ -1077,8 +1040,8 @@
       <div class="mb-body">
         <div class="mb-head">
           <div class="mb-biz">
-            <strong>${escHtml(house)}</strong>
-            <small>Daily Delivery Bill${housePhone ? ` • ${escHtml(housePhone)}` : ""}</small>
+            <strong>DailyDrop</strong>
+            <small>Daily Delivery Bill Summary</small>
           </div>
           <div class="mb-right">
             <span class="mb-month">${escHtml(formatMonthLabel(ym))}</span>
@@ -1086,10 +1049,23 @@
           </div>
         </div>
 
+        <div class="mb-parties-grid">
+          <div class="mb-supplier-box">
+            <span class="mb-party-kicker">From / Supplier</span>
+            <strong class="mb-supplier-name">${escHtml(supplierName)}</strong>
+            ${supplierPhone ? `<span class="mb-party-phone">Mob: ${escHtml(supplierPhone)}</span>` : ""}
+          </div>
+          <div class="mb-customer-box">
+            <span class="mb-party-kicker">To / Customer</span>
+            <strong class="mb-customer-name">${escHtml(customerName)}</strong>
+            ${customerPhone ? `<span class="mb-party-phone">Mob: ${escHtml(customerPhone)}</span>` : ""}
+          </div>
+        </div>
+
         <div class="mb-item-card">
           <div>
             <strong>${escHtml(item.name)}</strong>
-            <small>${item.vendor ? `Supplier: ${escHtml(item.vendor)}` : "Monthly delivery record"}${item.phone ? ` • ${escHtml(item.phone)}` : ""}</small>
+            <small>Regular ${fmtNum(item.defQty)} ${escHtml(item.unit)}/day</small>
           </div>
           <span class="mb-rate-chip">${fmtINR(item.rate)}/${escHtml(item.unit)}</span>
         </div>
@@ -1115,9 +1091,22 @@
           <strong>${fmtINR(Math.abs(m.balance) < 0.005 ? 0 : Math.abs(m.balance))}</strong>
         </div>
 
-        <div class="mb-sign">
-          <div>Supplier Sign</div>
-          <div>Customer Sign</div>
+        <div class="mb-sign-grid">
+          <button type="button" class="mb-sign-btn" data-sign-role="supplier" aria-label="Add or edit Supplier signature">
+            <span class="mb-sign-pad-preview${supSign ? " signed" : ""}">
+              ${supSign ? `<img class="mb-sign-img" src="${supSign}" alt="Supplier signature" />` : `<span class="mb-sign-hint">Tap to sign (optional)</span>`}
+            </span>
+            <span class="mb-sign-label">Supplier Sign</span>
+            <span class="mb-sign-sub">${supSign ? "Tap to edit / remove" : escHtml(item.vendor ? item.vendor : "Optional digital sign")}</span>
+          </button>
+
+          <button type="button" class="mb-sign-btn" data-sign-role="customer" aria-label="Add or edit Customer signature">
+            <span class="mb-sign-pad-preview${custSign ? " signed" : ""}">
+              ${custSign ? `<img class="mb-sign-img" src="${custSign}" alt="Customer signature" />` : `<span class="mb-sign-hint">Tap to sign (optional)</span>`}
+            </span>
+            <span class="mb-sign-label">Customer Sign</span>
+            <span class="mb-sign-sub">${custSign ? "Tap to edit / remove" : "Optional digital sign"}</span>
+          </button>
         </div>
 
         <div class="mb-foot">
@@ -1128,6 +1117,96 @@
     `;
   }
 
+  /* ---------- MODAL 5: OPTIONAL ON-SCREEN SIGNATURE PAD ---------- */
+  function setupSignCanvas(existingUrl) {
+    const canvas = $("signCanvas");
+    if (!canvas) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rectW = Math.max(240, Math.floor(canvas.getBoundingClientRect().width) || 380);
+    signCanvasW = rectW;
+    signCanvasH = 190;
+    canvas.width = Math.round(signCanvasW * dpr);
+    canvas.height = Math.round(signCanvasH * dpr);
+
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, signCanvasW, signCanvasH);
+    ctx.strokeStyle = "#0f172a";
+    ctx.fillStyle = "#0f172a";
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    signHasInk = false;
+
+    if (existingUrl) {
+      drawImageOnSignCanvas(existingUrl);
+    }
+  }
+
+  function drawImageOnSignCanvas(dataUrl) {
+    const canvas = $("signCanvas");
+    if (!canvas || !dataUrl) return;
+    const img = new Image();
+    img.onload = () => {
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0, 0, signCanvasW, signCanvasH);
+      const scale = Math.min(signCanvasW / img.width, signCanvasH / img.height);
+      const w = img.width * scale;
+      const h = img.height * scale;
+      ctx.drawImage(img, (signCanvasW - w) / 2, (signCanvasH - h) / 2, w, h);
+      signHasInk = true;
+    };
+    img.src = dataUrl;
+  }
+
+  function openSignModal(role) {
+    if (!activeSlipItemId) return;
+    const ym = $("slipMonthInput").value || selectedMonth;
+    activeSignRole = role === "supplier" ? "supplier" : "customer";
+    const existing = getBillSign(activeSlipItemId, ym, activeSignRole);
+
+    $("signModalTitleText").textContent = activeSignRole === "supplier" ? "Supplier Signature" : "Customer Signature";
+    $("signRemoveBtn").style.display = existing ? "inline-flex" : "none";
+
+    const isCust = activeSignRole === "customer";
+    $("signDefaultWrap").style.display = isCust ? "flex" : "none";
+    $("signSaveDefaultChk").checked = false;
+    $("signUseSavedBtn").style.display = isCust && state.meta.defaultCustomerSign ? "inline-flex" : "none";
+
+    openModal("signModal");
+    requestAnimationFrame(() => setupSignCanvas(existing));
+  }
+
+  function clearSignPad() {
+    const canvas = $("signCanvas");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    ctx.clearRect(0, 0, signCanvasW, signCanvasH);
+    signHasInk = false;
+  }
+
+  function getCanvasPoint(canvas, e) {
+    const rect = canvas.getBoundingClientRect();
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  }
+
+  function handleSaveSign() {
+    if (!activeSlipItemId) return;
+    if (!signHasInk) { showToast("Draw a signature first, or press Cancel."); return; }
+    const canvas = $("signCanvas");
+    const ym = $("slipMonthInput").value || selectedMonth;
+    const dataUrl = canvas.toDataURL("image/png");
+
+    setBillSign(activeSlipItemId, ym, activeSignRole, dataUrl);
+    if (activeSignRole === "customer" && $("signSaveDefaultChk").checked) {
+      state.meta.defaultCustomerSign = dataUrl;
+      saveState();
+    }
+    closeModal("signModal");
+    refreshOpenSlip();
+    showToast(`${activeSignRole === "supplier" ? "Supplier" : "Customer"} sign added!`);
+  }
+
   function buildBillText(item, ym) {
     const m = calcItemMonth(item, ym);
     const house = state.meta.name.trim() || "DailyDrop";
@@ -1135,7 +1214,7 @@
 
     const lines = [
       `*${house} — ${item.name} Bill (${formatMonthLabel(ym)})* [${status}]`,
-      item.vendor ? `Supplier: ${item.vendor}` : "",
+      item.vendor ? `*Supplier: ${item.vendor}*${item.phone ? ` (${item.phone})` : ""}` : "",
       `Rate: ${fmtINR(item.rate)}/${item.unit}`,
       `Delivered: ${m.delivDays} days (${fmtNum(m.totalQty)} ${item.unit})${m.offDays ? ` | Off: ${m.offDays} days` : ""}`,
       m.offDates.length ? `Off dates: ${m.offDates.map((d) => d.slice(8, 10)).join(", ")}` : "",
@@ -1162,30 +1241,16 @@
     for (let d = 1; d <= todayNum; d++) {
       const iso = `${ym}-${String(d).padStart(2, "0")}`;
       if (first) {
-        if (d === Math.max(2, todayNum - 4) || d === Math.max(5, todayNum - 9)) {
-          setLog(iso, first.id, { off: true, qty: 0, note: "Out of town" });
-        } else if (d === Math.max(3, todayNum - 2)) {
-          setLog(iso, first.id, { off: false, qty: round2(first.defQty + 1), note: "Guests" });
-        } else {
-          setLog(iso, first.id, { off: false, qty: first.defQty, note: "" });
-        }
+        if (d === Math.max(2, todayNum - 4) || d === Math.max(5, todayNum - 9)) setLog(iso, first.id, { off: true, qty: 0, note: "Out of town" });
+        else if (d === Math.max(3, todayNum - 2)) setLog(iso, first.id, { off: false, qty: round2(first.defQty + 1), note: "Guests" });
+        else setLog(iso, first.id, { off: false, qty: first.defQty, note: "" });
       }
-      if (second && d % 2 === 1) {
-        setLog(iso, second.id, { off: false, qty: second.defQty, note: "" });
-      }
+      if (second && d % 2 === 1) setLog(iso, second.id, { off: false, qty: second.defQty, note: "" });
     }
     if (second) {
       const m2 = calcItemMonth(second, ym);
       if (m2.gross > 0 && m2.totalPaid === 0) {
-        state.payments.push({
-          id: makeId("p"),
-          itemId: second.id,
-          month: ym,
-          date: todayIso,
-          amount: round2(m2.gross * 0.5),
-          mode: "UPI",
-          note: "Sample part payment"
-        });
+        state.payments.push({ id: makeId("p"), itemId: second.id, month: ym, date: todayIso, amount: round2(m2.gross * 0.5), mode: "UPI", note: "Sample part payment" });
       }
     }
     saveState();
@@ -1260,7 +1325,7 @@
   function shareApp() {
     const data = {
       title: "DailyDrop — Milk, Water & Daily Delivery Tracker",
-      text: "Track milk, 20L water jars, tiffin & newspaper on a simple calendar with clean WhatsApp bills — free & offline.",
+      text: "Track milk, 20L water jars, tiffin & newspaper on a simple calendar with clean A4 & WhatsApp bills — free & offline.",
       url: "https://sahilansari-ui.github.io/dailydrop/"
     };
     if (navigator.share) navigator.share(data).catch(() => {});
@@ -1269,48 +1334,34 @@
 
   /* ---------- INIT ---------- */
   function init() {
-    // Launch splash auto-hide
     const splash = $("appSplash");
     if (splash) {
       setTimeout(() => splash.classList.add("hide"), 680);
       setTimeout(() => { if (splash.parentNode) splash.parentNode.removeChild(splash); }, 1250);
     }
 
-    // Seed history state for smooth Android Back button behavior
     try { history.replaceState({ app: "dd", view: "calendar" }, ""); } catch (_) {}
     window.addEventListener("popstate", (e) => {
       if (ignoreNextPop) { ignoreNextPop = false; return; }
-      if (modalStack.length > 0) {
-        closeModal(modalStack[modalStack.length - 1], true);
-        return;
-      }
+      if (modalStack.length > 0) { closeModal(modalStack[modalStack.length - 1], true); return; }
       if (e.state && e.state.view) switchView(e.state.view, true);
       else if (activeView !== "calendar") switchView("calendar", true);
     });
 
-    let savedTheme = "light";
-    let savedLang = "en";
-    try {
-      savedTheme = localStorage.getItem(THEME_KEY) || "light";
-      savedLang = localStorage.getItem(LANG_KEY) || "en";
-    } catch (_) {}
+    let savedTheme = "light", savedLang = "en";
+    try { savedTheme = localStorage.getItem(THEME_KEY) || "light"; savedLang = localStorage.getItem(LANG_KEY) || "en"; } catch (_) {}
     applyTheme(savedTheme);
     applyLanguage(savedLang);
 
-    // Topbar
     on($("topBrandBtn"), "click", () => switchView("calendar"));
     on($("topBrandBtn"), "keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); switchView("calendar"); } });
     on($("langSelect"), "change", (e) => applyLanguage(e.target.value));
-    on($("themeToggleBtn"), "click", () => {
-      applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark");
-    });
+    on($("themeToggleBtn"), "click", () => applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark"));
 
-    // Floating dock nav
     document.querySelectorAll(".dd-nav-btn[data-view]").forEach((btn) => {
       on(btn, "click", () => switchView(btn.getAttribute("data-view")));
     });
 
-    // Calendar view events
     on($("itemStrip"), "click", (e) => {
       const btn = e.target.closest("[data-pick-item]");
       if (!btn) return;
@@ -1330,10 +1381,7 @@
       let count = 0;
       for (let d = 1; d <= maxDay; d++) {
         const iso = `${selectedMonth}-${String(d).padStart(2, "0")}`;
-        if (!getLog(iso, it.id)) {
-          setLog(iso, it.id, { off: false, qty: it.defQty, note: "" });
-          count += 1;
-        }
+        if (!getLog(iso, it.id)) { setLog(iso, it.id, { off: false, qty: it.defQty, note: "" }); count += 1; }
       }
       renderCalendarView();
       showToast(count > 0 ? `Filled ${count} blank day${count > 1 ? "s" : ""} with ${fmtNum(it.defQty)} ${it.unit}` : "All days up to date are filled.");
@@ -1346,7 +1394,6 @@
       if (cell) openDayModal(cell.getAttribute("data-cal-date"));
     });
 
-    // Bills view events
     on($("blPrevMonthBtn"), "click", () => { selectedMonth = shiftMonth(selectedMonth, -1); renderBillsView(); });
     on($("blNextMonthBtn"), "click", () => { selectedMonth = shiftMonth(selectedMonth, 1); renderBillsView(); });
     on($("blTabItems"), "click", () => { billsTab = "items"; renderBillsView(); });
@@ -1361,13 +1408,10 @@
       else if (slipBtn) openSlipModal(slipBtn.getAttribute("data-bl-slip"), selectedMonth);
       else if (delPay && confirm("Delete this payment entry?")) {
         state.payments = state.payments.filter((p) => p.id !== delPay.getAttribute("data-bl-del-pay"));
-        saveState();
-        renderBillsView();
-        showToast("Payment deleted.");
+        saveState(); renderBillsView(); showToast("Payment deleted.");
       }
     });
 
-    // Items view events
     on($("itAddBtn"), "click", () => openItemModal(null));
     on($("itemsManageGrid"), "click", (e) => {
       const edit = e.target.closest("[data-it-edit]");
@@ -1376,12 +1420,10 @@
       else if (open) { activeItemId = open.getAttribute("data-it-open"); switchView("calendar"); }
     });
 
-    // More view events
     on($("saveMyInfoBtn"), "click", () => {
       state.meta.name = $("myName").value.trim();
       state.meta.phone = $("myPhone").value.trim();
-      saveState();
-      showToast("Details saved!");
+      saveState(); showToast("Details saved!");
     });
     on($("moreBackupBtn"), "click", exportJsonBackup);
     on($("moreRestoreBtn"), "click", () => $("restoreFileInput").click());
@@ -1395,52 +1437,32 @@
     on($("moreDemoBtn"), "click", loadSampleDeliveries);
     on($("moreClearBtn"), "click", () => {
       if (!confirm("Clear ALL items, calendar logs & payment records from this device?")) return;
-      state = { meta: { name: "", phone: "" }, items: [], logs: {}, payments: [] };
-      activeItemId = null;
-      saveState();
-      switchView("calendar", true);
-      showToast("All data cleared.");
+      state = { meta: { name: "", phone: "", defaultCustomerSign: "" }, items: [], logs: {}, payments: [], billSigns: {} };
+      activeItemId = null; saveState(); switchView("calendar", true); showToast("All data cleared.");
     });
 
-    // Day keypad drawer events
     on($("dayCloseBtn"), "click", () => closeModal("dayModal"));
     on($("dayPrevBtn"), "click", () => {
-      const it = ensureActiveItem();
-      if (!it) return;
-      activeDayDate = shiftDate(activeDayDate, -1);
-      selectedMonth = activeDayDate.slice(0, 7);
-      populateDayModal(it);
-      renderCalendarView();
+      const it = ensureActiveItem(); if (!it) return;
+      activeDayDate = shiftDate(activeDayDate, -1); selectedMonth = activeDayDate.slice(0, 7);
+      populateDayModal(it); renderCalendarView();
     });
     on($("dayNextBtn"), "click", () => {
-      const it = ensureActiveItem();
-      if (!it) return;
-      activeDayDate = shiftDate(activeDayDate, 1);
-      selectedMonth = activeDayDate.slice(0, 7);
-      populateDayModal(it);
-      renderCalendarView();
+      const it = ensureActiveItem(); if (!it) return;
+      activeDayDate = shiftDate(activeDayDate, 1); selectedMonth = activeDayDate.slice(0, 7);
+      populateDayModal(it); renderCalendarView();
     });
     on($("dayQtyPad"), "click", (e) => {
-      const tile = e.target.closest("[data-qty-pick]");
-      if (!tile) return;
+      const tile = e.target.closest("[data-qty-pick]"); if (!tile) return;
       const val = tile.getAttribute("data-qty-pick");
-      if (val === "off") {
-        dayDraftMode = "off";
-        dayDraftQty = 0;
-        $("dayCustomQty").value = "0";
-      } else {
-        dayDraftMode = "qty";
-        dayDraftQty = round2(Number(val));
-        $("dayCustomQty").value = String(dayDraftQty);
-      }
+      if (val === "off") { dayDraftMode = "off"; dayDraftQty = 0; $("dayCustomQty").value = "0"; }
+      else { dayDraftMode = "qty"; dayDraftQty = round2(Number(val)); $("dayCustomQty").value = String(dayDraftQty); }
       syncDayPadHighlight();
     });
     on($("dayCustomQty"), "input", (e) => {
       const raw = e.target.value.trim();
-      if (raw === "") {
-        dayDraftMode = "";
-        dayDraftQty = 0;
-      } else {
+      if (raw === "") { dayDraftMode = ""; dayDraftQty = 0; }
+      else {
         const n = parseFloat(raw);
         if (Number.isFinite(n) && n === 0) { dayDraftMode = "off"; dayDraftQty = 0; }
         else if (Number.isFinite(n) && n > 0) { dayDraftMode = "qty"; dayDraftQty = round2(n); }
@@ -1448,95 +1470,102 @@
       syncDayPadHighlight();
     });
     on($("dayDeleteBtn"), "click", () => {
-      const it = ensureActiveItem();
-      if (!it) return;
-      setLog(activeDayDate, it.id, null);
-      closeModal("dayModal");
-      renderCalendarView();
-      showToast("Entry cleared.");
+      const it = ensureActiveItem(); if (!it) return;
+      setLog(activeDayDate, it.id, null); closeModal("dayModal"); renderCalendarView(); showToast("Entry cleared.");
     });
     on($("daySaveBtn"), "click", saveDayEntry);
 
-    // Item modal events
     on($("itPresetStrip"), "click", (e) => {
-      const pill = e.target.closest("[data-preset]");
-      if (!pill) return;
-      const p = ITEM_PRESETS[pill.getAttribute("data-preset")];
-      if (!p) return;
-      $("itName").value = p.name;
-      $("itUnit").value = p.unit;
-      $("itDefQty").value = String(p.defQty);
-      $("itRate").value = String(p.rate);
-      draftIcon = p.icon;
-      draftColor = p.color;
-      syncIconColorPickers();
+      const pill = e.target.closest("[data-preset]"); if (!pill) return;
+      const p = ITEM_PRESETS[pill.getAttribute("data-preset")]; if (!p) return;
+      $("itName").value = p.name; $("itUnit").value = p.unit; $("itDefQty").value = String(p.defQty); $("itRate").value = String(p.rate);
+      draftIcon = p.icon; draftColor = p.color; syncIconColorPickers();
     });
-    on($("itIconPicker"), "click", (e) => {
-      const opt = e.target.closest("[data-icon]");
-      if (!opt) return;
-      draftIcon = safeIcon(opt.getAttribute("data-icon"));
-      syncIconColorPickers();
-    });
-    on($("itColorPicker"), "click", (e) => {
-      const opt = e.target.closest("[data-color]");
-      if (!opt) return;
-      draftColor = safeColor(opt.getAttribute("data-color"));
-      syncIconColorPickers();
-    });
+    on($("itIconPicker"), "click", (e) => { const opt = e.target.closest("[data-icon]"); if (opt) { draftIcon = safeIcon(opt.getAttribute("data-icon")); syncIconColorPickers(); } });
+    on($("itColorPicker"), "click", (e) => { const opt = e.target.closest("[data-color]"); if (opt) { draftColor = safeColor(opt.getAttribute("data-color")); syncIconColorPickers(); } });
     on($("itemForm"), "submit", handleSaveItem);
     on($("itDeleteBtn"), "click", handleDeleteItem);
     on($("itCancelBtn"), "click", () => closeModal("itemModal"));
     on($("itemCloseBtn"), "click", () => closeModal("itemModal"));
 
-    // Payment modal events
     on($("payItemSelect"), "change", renderPayModalSummary);
     on($("payMonth"), "change", renderPayModalSummary);
-    on($("payFillFullBtn"), "click", () => {
-      const val = $("payFillFullBtn").getAttribute("data-fill");
-      if (val) $("payAmount").value = val;
-    });
+    on($("payFillFullBtn"), "click", () => { const v = $("payFillFullBtn").getAttribute("data-fill"); if (v) $("payAmount").value = v; });
     on($("paySaveBtn"), "click", handleSavePayment);
     on($("payCloseBtn"), "click", () => closeModal("payModal"));
     on($("payDoneBtn"), "click", () => closeModal("payModal"));
     on($("payHistoryList"), "click", (e) => {
-      const del = e.target.closest("[data-p-del]");
-      if (!del) return;
+      const del = e.target.closest("[data-p-del]"); if (!del) return;
       state.payments = state.payments.filter((p) => p.id !== del.getAttribute("data-p-del"));
-      saveState();
-      renderPayModalSummary();
-      renderActiveView();
-      refreshOpenSlip();
-      showToast("Payment removed.");
+      saveState(); renderPayModalSummary(); renderActiveView(); refreshOpenSlip(); showToast("Payment removed.");
     });
 
-    // Slip modal events
-    on($("slipMonthInput"), "change", (e) => {
-      const it = getItem(activeSlipItemId);
-      if (it && e.target.value) renderMilkBill(it, e.target.value);
-    });
+    // Bill Slip + Tap-to-Sign wiring
+    on($("slipMonthInput"), "change", (e) => { const it = getItem(activeSlipItemId); if (it && e.target.value) renderMilkBill(it, e.target.value); });
     on($("slipCloseBtn"), "click", () => closeModal("slipModal"));
-    on($("slipPayBtn"), "click", () => {
-      if (activeSlipItemId) openPayModal(activeSlipItemId, $("slipMonthInput").value || selectedMonth);
+    on($("slipPayBtn"), "click", () => { if (activeSlipItemId) openPayModal(activeSlipItemId, $("slipMonthInput").value || selectedMonth); });
+    on($("milkBillSheet"), "click", (e) => {
+      const signBtn = e.target.closest("[data-sign-role]");
+      if (signBtn) openSignModal(signBtn.getAttribute("data-sign-role"));
     });
     on($("slipCopyBtn"), "click", () => {
-      const it = getItem(activeSlipItemId);
-      if (!it) return;
+      const it = getItem(activeSlipItemId); if (!it) return;
       copyTextSafe(buildBillText(it, $("slipMonthInput").value || selectedMonth)).then(() => showToast("Bill copied!"));
     });
     on($("slipWaBtn"), "click", () => {
-      const it = getItem(activeSlipItemId);
-      if (!it) return;
+      const it = getItem(activeSlipItemId); if (!it) return;
       const txt = buildBillText(it, $("slipMonthInput").value || selectedMonth);
-      copyTextSafe(txt);
-      window.open(waUrl(it.phone, txt), "_blank", "noopener");
+      copyTextSafe(txt); window.open(waUrl(it.phone, txt), "_blank", "noopener");
     });
-    on($("slipPrintBtn"), "click", () => {
-      document.body.classList.add("printing-bill");
-      window.print();
-    });
+    on($("slipPrintBtn"), "click", () => { document.body.classList.add("printing-bill"); window.print(); });
     window.addEventListener("afterprint", () => document.body.classList.remove("printing-bill"));
 
-    // Backdrop & Escape close
+    // Signature Pad pointer events (finger & mouse)
+    const signCanvas = $("signCanvas");
+    if (signCanvas) {
+      on(signCanvas, "pointerdown", (e) => {
+        e.preventDefault();
+        signDrawing = true;
+        signHasInk = true;
+        try { signCanvas.setPointerCapture(e.pointerId); } catch (_) {}
+        const pt = getCanvasPoint(signCanvas, e);
+        const ctx = signCanvas.getContext("2d");
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 1.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(pt.x, pt.y);
+      });
+      on(signCanvas, "pointermove", (e) => {
+        if (!signDrawing) return;
+        e.preventDefault();
+        const pt = getCanvasPoint(signCanvas, e);
+        const ctx = signCanvas.getContext("2d");
+        ctx.lineTo(pt.x, pt.y);
+        ctx.stroke();
+      });
+      const stopDraw = () => { signDrawing = false; };
+      on(signCanvas, "pointerup", stopDraw);
+      on(signCanvas, "pointercancel", stopDraw);
+      on(signCanvas, "pointerleave", stopDraw);
+    }
+
+    on($("signClearPadBtn"), "click", clearSignPad);
+    on($("signUseSavedBtn"), "click", () => {
+      if (state.meta.defaultCustomerSign) drawImageOnSignCanvas(state.meta.defaultCustomerSign);
+    });
+    on($("signRemoveBtn"), "click", () => {
+      if (!activeSlipItemId) return;
+      const ym = $("slipMonthInput").value || selectedMonth;
+      setBillSign(activeSlipItemId, ym, activeSignRole, "");
+      closeModal("signModal");
+      refreshOpenSlip();
+      showToast("Signature removed.");
+    });
+    on($("signSaveBtn"), "click", handleSaveSign);
+    on($("signCancelBtn"), "click", () => closeModal("signModal"));
+    on($("signCloseBtn"), "click", () => closeModal("signModal"));
+
     document.querySelectorAll(".sheet-backdrop").forEach((bd) => {
       on(bd, "click", (e) => { if (e.target === bd) closeModal(bd.id); });
     });
@@ -1544,7 +1573,6 @@
       if (e.key === "Escape" && modalStack.length > 0) closeModal(modalStack[modalStack.length - 1]);
     });
 
-    // PWA Install
     window.addEventListener("beforeinstallprompt", (e) => {
       e.preventDefault();
       deferredInstallPrompt = e;
@@ -1558,7 +1586,6 @@
       if ($("installAppBtn")) $("installAppBtn").style.display = "none";
     });
 
-    // Service Worker
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("./sw.js")
         .then((reg) => { if (reg && reg.update) reg.update().catch(() => {}); })
